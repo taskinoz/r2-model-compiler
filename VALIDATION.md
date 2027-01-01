@@ -35,7 +35,9 @@ using your own retail corpus; no game models are included in this repository.
 
 - An authored `subtract` sequence had no delta flags. Retail sets 0x4 | 0x10 on nearly
   all sequences made only of delta clips; the compiler now does too, and the decompiler
-  keeps the exceptions with `seqflags`. This has not been played in game.
+  keeps the exceptions with `seqflags`. In Northstar the layered pose of
+  `tools/make_additive_test_model.py` matches the expected one exactly, and with the old
+  flags it does not.
 - Flat collision meshes become a closed zero-volume surface, and include-only models may
   have no bones, as in r1studiomdl. Added `eventcycle` and a warning for ignored
   flex/eyeball blocks.

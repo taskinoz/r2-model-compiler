@@ -80,6 +80,8 @@ keeps the executable as an artifact. Set `R2C_COMPILER` to test another executab
   executable. It checks the input stamps and tool hashes first.
 - `tools/phy.py`: PHY / IVP compact-surface reader.
 - `tools/ingame_test.py`: in-game harness (below).
+- `tools/make_additive_test_model.py`: an additive layer over a base clip, with the
+  expected result.
 - `tools/make_axis_test_model.py`, `tools/make_aim_test_model.py`: generate the
   procedural-bone test models used for the in-game checks.
 - `tools/package.ps1`: builds `dist/r2-model-compiler-win64.zip`. Delete
