@@ -38,7 +38,7 @@ IK rules, procedural bones and weapon UI panels.
 
 All 602 retail multiplayer models and 3,422 unique single-player models decompile,
 compile and pass full-frame validation: 1.74 million animation frames, 211.67 million
-bone poses, render/skin data and collision geometry. The build also passes 62
+bone poses, render/skin data and collision geometry. The build also passes 66
 regressions and representative Northstar runtime checks. See
 [VALIDATION.md](VALIDATION.md) for the measured coverage, tolerances and remaining
 binary-layout differences.
@@ -100,6 +100,14 @@ scale a bone are flagged as retail ones are (0x20000), as are their sequences.
   that are not evenly spaced.
 - `$sequence ... { seqweights <weightlist> }`: the sequence's weight list, when it
   differs from the weights its animations were encoded with.
+- A sequence made only of delta clips (`subtract`, or `$animation ... delta`) is marked
+  delta and post-blended automatically, as retail stores it. The engine then adds it to
+  the pose below instead of replacing it. `seqflags <value>` stores an exact flag value
+  instead (the decompiler writes it for the few retail exceptions).
+- `event <name/id> <frame> "options"` takes a whole frame. For a time between frames, use
+  `eventcycle <name/id> <cycle> "options"`, with a cycle from 0 to 1.
+- Flexes and eyeballs do not exist in Titanfall 2 models: the `{ }` block of a `$model`
+  is ignored with a warning.
 - A named `$animation`'s own options (such as `loop`) are not copied onto the sequences
   that use it. Options written inside the `$sequence` block are.
 

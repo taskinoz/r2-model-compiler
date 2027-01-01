@@ -255,12 +255,12 @@ void Parser::CmdModel() {
     ParseStudio(sm);
     bp.models.push_back(sm);
     m_.bodyParts.push_back(bp);
-    // $model may carry a { } block of flex/eyeball commands; Titanfall 2 has no flexes.
+    // $model may carry a { } block of flex/eyeball commands; Respawn models have no flexes.
     if (tk_.Get(true)) {
         if (T() == "{" && !tk_.Cur().quoted) {
             tk_.Unget();
-            tk_.ReadBlock();
-            Verbose("ignoring $model flex/eyeball block for %s", bp.name.c_str());
+            if (!tk_.ReadBlock().empty())
+                Warn("$model %s: flexes and eyeballs are not supported by Titanfall 2 models; the { } block is ignored", bp.name.c_str());
         } else
             tk_.Unget();
     }
@@ -937,10 +937,15 @@ void Parser::CmdSequence(bool declare) {
         return i;
     };
     ForEachOption([&]() -> bool {
-        if (Is("event")) {
+        if (Is("event") || Is("eventcycle")) {
             QcEvent e;
+            e.explicitCycle = Is("eventcycle");
             e.name = S("event name");
-            e.frame = I("event frame");
+            if (e.explicitCycle) {
+                e.cycle = F("event cycle");
+                if (!std::isfinite(e.cycle) || e.cycle < 0 || e.cycle > 1)
+                    Fatal("%s: event cycle must be finite and in [0, 1]", tk_.Where().c_str());
+            } else e.frame = I("event frame");
             if (Avail()) {
                 tk_.Get(false);
                 if (T() == "}" && !tk_.Cur().quoted)
@@ -1047,6 +1052,11 @@ void Parser::CmdSequence(bool declare) {
         }
         if (Is("exitphase")) {
             seq.exitPhase = F("exitphase");
+            return true;
+        }
+        if (Is("seqflags")) {  // r2c extension: the stored flags, nothing derived from the clips
+            seq.flags = I("sequence flags");
+            seq.flagsExplicit = true;
             return true;
         }
         if (Is("delta")) {
@@ -1689,7 +1699,7 @@ void Parser::CmdJiggleBone() {
                 else Warn("%s: unknown jigglebone base option %s", tk_.Where().c_str(), k.c_str());
             });
         } else if (Is("is_boing")) {
-            Warn("%s: is_boing jigglebones are not supported in v53, ignored", tk_.Where().c_str());
+            Warn("%s: is_boing jigglebones are not supported by Titanfall 2 models, ignored", tk_.Where().c_str());
             readSection([&](const std::string&) { while (Avail()) tk_.Get(false); });
         } else
             Fatal("%s: unknown jigglebone section \"%s\"", tk_.Where().c_str(), T().c_str());

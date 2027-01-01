@@ -1407,6 +1407,9 @@ def decompile(path, outdir):
             lines.append('\tautoplay')
         if s['flags'] & 0x100:
             lines.append('\trealtime')
+        if s['flags'] & 0x14 != 0x14 and all(anim_names[i][3]['flags'] & 4 for i in idxs):
+            # the compiler marks a sequence of delta clips delta; a few retail ones are not
+            lines.append('\tseqflags %#x' % s['flags'])
         lines.append('\tfadein %s' % fmt(s['fadeintime']))
         lines.append('\tfadeout %s' % fmt(s['fadeouttime']))
         # transition nodes (1-based indices into the node name table; 0 = none)

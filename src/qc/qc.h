@@ -226,6 +226,8 @@ struct QcAnimation {
 struct QcEvent {
     std::string name;
     int frame = 0;
+    float cycle = 0;  // "eventcycle": the stored cycle itself
+    bool explicitCycle = false;
     std::string options;
 };
 
@@ -241,6 +243,7 @@ struct QcSequence {
     std::vector<std::string> animations;  // names of QcAnimation (blend order)
     int groupSize[2] = {0, 0};
     int flags = 0;
+    bool flagsExplicit = false;  // "seqflags": keep the flags as given
     std::string activity;
     int actWeight = 0;
     std::vector<QcEvent> events;

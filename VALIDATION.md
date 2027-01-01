@@ -1,6 +1,6 @@
-# Titanfall 2 validation — 27 October 2026
+# Titanfall 2 validation — 1 January 2027
 
-This build is validated against 4,024 distinct retail Titanfall 2 models: all
+This build (v0.5.1) is validated against 4,024 distinct retail Titanfall 2 models: all
 602 multiplayer common models and 3,422 unique single-player models. It also has
 authored-input regressions and Northstar runtime checks. This is finite evidence
 for the tested files and features, rather than a guarantee for every possible QC
@@ -8,7 +8,7 @@ or a claim of complete Valve/Respawn studiomdl feature parity.
 
 Windows x64 MSVC Release executable, with the static C++ runtime:
 `build/r2studiomdl.exe`.
-SHA-256: `9fda259f52d3ef03a3899de1b1ecc6b90f816f9e009554902ee67637fd5ea9bc`.
+SHA-256: `bce6ca4d81bbbb46e3f20631486a2e8741b0238eae22ce23f6a6ec63a8fbea47`.
 
 The reports below live under `test-output/` and are not distributed: they contain
 paths to assets extracted from the user's own installation. Reproduce the runs
@@ -17,7 +17,7 @@ using your own retail corpus; no game models are included in this repository.
 ## Automated checks
 
 - Both CTest groups pass: collision hulls and compiler regressions.
-- All 62 Python tests pass through the ordinary and locked `uv run` routes.
+- All 66 Python tests pass through the ordinary and locked `uv run` routes.
 - Regressions cover SMD and binary/keyvalues2 DMX, Blender Source Tools fixtures,
   local bind scale and inverse binds, Euler poles and quantization endpoints,
   animation section boundaries, raw/RLE precision, root movement, IK samples,
@@ -31,16 +31,30 @@ using your own retail corpus; no game models are included in this repository.
   and all three examples are compiled, decompiled, recompiled and independently
   validated using the packaged tools.
 
+## Changes since v0.5.0 (1 January 2027)
+
+- An authored `subtract` sequence had no delta flags. Retail sets 0x4 | 0x10 on nearly
+  all sequences made only of delta clips; the compiler now does too, and the decompiler
+  keeps the exceptions with `seqflags`. This has not been played in game.
+- Flat collision meshes become a closed zero-volume surface, and include-only models may
+  have no bones, as in r1studiomdl. Added `eventcycle` and a warning for ignored
+  flex/eyeball blocks.
+
+The complete retail run and the field audit below were repeated with this build. Coverage,
+largest errors and the eight differing field paths are the same as v0.5.0's. The
+Northstar checks at the end were made with v0.5.0 and were not repeated.
+
 ## Complete retail run
 
-`test-output/complete-validation-v4/results.json` records fresh decompile, compile
-and summary comparison results. `complete-validation-v4-dense/results.json`
+`full-v051/results.json` records fresh decompile, compile
+and summary comparison results. `full-v051-dense/results.json`
 records the separate, full-frame validation. Every input and rebuilt file is
 stamped; compiler/tool hashes, runtime versions and thresholds are recorded in
 the run manifests. Rebuilt model SHA-256 values are recorded per dense result.
 
 Both runs pass **4,024/4,024**, with zero differences, compile failures or exceptions.
-All nine failures from the preceding dense run are fixed, with no newly failing models.
+v0.5.0 (`complete-validation-v4`) had the same result; the nine failures of the dense run
+before it stay fixed.
 
 | Coverage | Count |
 | --- | ---: |
@@ -112,16 +126,13 @@ python -I tools\validate_corpus.py --report test-output\fresh\results.json --out
 python -I tools\structdiff.py --report test-output\fresh\results.json --out test-output\fields.json
 ```
 
-The recorded dense run overlaps compilation by calling the same
-`validate_corpus.check` function as files finish. It checks the final source report
-hash and unchanged tool hashes. The two sequential public commands above reproduce
-the same comparisons without that overlap. Generated exports are pruned only in
+The recorded run used the two sequential commands above with `--jobs 13`. Generated exports are pruned only in
 owned work directories; the rebuilt MDLs and checkpoint reports are retained.
 
 ## Field differences and limits
 
 The final field audit compares all 4,024 models and has eight differing field paths,
-recorded in `test-output/complete-validation-v4-structdiff.json`. They are:
+recorded in the field audit's report. They are:
 
 | Fields | Models | Explanation |
 | --- | ---: | --- |
@@ -150,7 +161,7 @@ representative cases. No threshold was widened to make a model pass.
 
 ## Northstar runtime evidence
 
-Final-build evidence is under `test-output/validated-ingame/`:
+The v0.5.0 evidence is under `test-output/validated-ingame/`:
 
 | Check | Evidence |
 | --- | --- |

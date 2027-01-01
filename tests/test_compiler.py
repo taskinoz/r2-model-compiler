@@ -1262,6 +1262,66 @@ class CompilerRegressions(unittest.TestCase):
         self.assertEqual(run.returncode,0,run.stdout+run.stderr)
         self.assertEqual(roundtrip.compare(roundtrip.summary(first),roundtrip.summary(output)),[])
 
+    def test_authored_additive_sequences_are_delta(self):
+        # Retail marks a sequence of delta clips 0x4 | 0x10; without the flags the engine
+        # plays the clip as a whole pose. "seqflags" keeps the few retail exceptions.
+        bones = [{'name':'root','parent':-1}]
+        frames = [[((float(i),0,0),(0,0,i*.2))] for i in range(3)]
+        dc.write_smd(self.work/'body.smd', bones, [frames[0]], cube((0,0,0),(0,0,1)))
+        dc.write_smd(self.work/'motion.smd', bones, frames)
+        first = self.compile('$modelname "test.mdl"\n$body body "body.smd"\n$sequence idle "body.smd"\n'
+            '$sequence move "motion.smd"\n$sequence layer { "motion.smd" subtract idle 0 }\n'
+            '$sequence bare { "motion.smd" subtract idle 0 seqflags 0 }\n')
+        qc = dc.decompile(first, self.work/'decoded'); second = self.work/'second.mdl'
+        subprocess.run([str(self.compiler),'-quiet','-o',str(second),qc], check=True, capture_output=True, timeout=30)
+        for path in (first, second):
+            data = path.read_bytes(); h = mdl53.Model(data).hdr
+            size = mdl53.size(mdl53.SEQDESC_FIELDS)
+            self.assertEqual([struct.unpack_from('<i', data, h['localseqindex']+i*size+12)[0] & 0x14 for i in range(4)],
+                             [0, 0, 0x14, 0])
+        self.assertEqual(roundtrip.compare(roundtrip.summary(first), roundtrip.summary(second)), [])
+
+    def test_event_cycle_and_flex_warning(self):
+        bones = [{'name':'root','parent':-1}]
+        frames = [[((float(i),0,0),(0,0,0))] for i in range(3)]
+        dc.write_smd(self.work/'body.smd', bones, [frames[0]], cube((0,0,0),(0,0,1)))
+        dc.write_smd(self.work/'motion.smd', bones, frames)
+        text = ('$modelname "test.mdl"\n$model body "body.smd" {\n  eyeball righteye "root" 0 0 0 "eye" 1 4 "iris" .6\n}\n'
+                '$sequence move { "motion.smd" eventcycle "AE_TEST" %s "say \\"hi\\"" }\n')
+        qc = self.work/'event.qc'
+        for cycle, ok in (('.375', True), ('1.5', False)):
+            qc.write_text(text % cycle)
+            run = subprocess.run([str(self.compiler),'-o',str(self.work/'event.mdl'),str(qc)], capture_output=True, text=True, timeout=30)
+            self.assertEqual(run.returncode == 0, ok, run.stdout + run.stderr)
+            if not ok: continue
+            self.assertIn('flexes and eyeballs are not supported', run.stdout + run.stderr)
+            data = (self.work/'event.mdl').read_bytes(); seq = mdl53.Model(data).hdr['localseqindex']
+            event = mdl53.u(mdl53.EVENT_FIELDS, data, seq + struct.unpack_from('<i', data, seq+0x1c)[0])
+            self.assertEqual((event['cycle'], event['options']), (.375, 'say "hi"'))
+
+    def test_flat_collision_is_a_closed_surface(self):
+        # as r1: coplanar collision away from the origin, static and physics
+        bones = [{'name':'root','parent':-1}]; still = [[((0,0,0),(0,0,0))]]
+        corner = [(50,60,70),(54,60,70),(54,62,70),(50,62,70)]
+        flat = [('phys', [(corner[i],(0,0,1),(0,0),[(0,1.)]) for i in t]) for t in ((0,1,2),(0,2,3))]
+        dc.write_smd(self.work/'body.smd', bones, still, cube((50,60,70),(0,0,1)))
+        dc.write_smd(self.work/'flat.smd', bones, still, flat)
+        for name, static in (('prop',''), ('static','$staticprop\n')):
+            with self.subTest(case=name):
+                path = self.compile('$modelname "%s.mdl"\n%s$body body "body.smd"\n$sequence idle "body.smd"\n'
+                                    '$collisionmodel "flat.smd" { $mass 1 }\n' % (name, static), name)
+                data = path.read_bytes(); h = mdl53.Model(data).hdr
+                solid = phy.parse_phy(data[h['phyOffset']:h['phyOffset']+h['phySize']])['solids'][0]
+                ledge = [L for L in solid['ledges'] if not L['has_children']][0]
+                edges = [(e['start'], t['edges'][(k+1)%3]['start']) for t in ledge['tris'] for k, e in enumerate(t['edges'])]
+                self.assertEqual((len(solid['points']), len(ledge['tris'])), (4, 4))
+                self.assertEqual(sorted(edges), sorted((b, a) for a, b in edges))  # closed
+
+    def test_include_only_model_without_bones(self):
+        data = self.compile('$modelname "include.mdl"\n$includemodel "test/other.mdl"\n', 'include').read_bytes()
+        h = mdl53.Model(data).hdr
+        self.assertEqual((h['numbones'], h['numincludemodels'], h['numlocalseq']), (0, 1, 0))
+
 
 if __name__ == '__main__':
     unittest.main()

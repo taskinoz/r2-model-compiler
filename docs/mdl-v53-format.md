@@ -209,7 +209,9 @@ the bind scale, and must preserve that base rather than assuming one.
   0x8000 noforceloop). Sequence flags never carry 0x40000 or 0x8000.
 - Delta animations (0x4) must keep the flag. Autoplay delta layers otherwise overwrite
   the root bone. All-zero deltas from `noanimation` are 0x24.
-- Sequences do not inherit their named animations' flags. Blend pose keys need not be
+- A sequence whose clips are all delta has sequence flags 0x4 | 0x10, except for a few in
+  the character core models and `straton_anims`.
+- Sequences do not inherit their named animations' other flags. Blend pose keys need not be
   evenly spaced.
 
 ## IK rules

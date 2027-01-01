@@ -326,8 +326,14 @@ void BuildContext::BuildSequences() {
             if (a < 0) Fatal("sequence %s: missing animation %s", qs.name.c_str(), qs.animations[i].c_str());
             int j = i % s.groupSize[0], k = i / s.groupSize[0];
             s.animIndices[k * s.groupSize[0] + j] = static_cast<int16_t>(a);
-            if (anims[a].flags & STUDIO_HAS_SCALE) s.flags |= STUDIO_HAS_SCALE;  // as retail sequences do
+            if ((anims[a].flags & STUDIO_HAS_SCALE) && !qs.flagsExplicit) s.flags |= STUDIO_HAS_SCALE;  // as retail sequences do
         }
+        // A sequence of delta clips is itself delta and post-blended (0x4 | 0x10), as
+        // retail stores it. Without the flags the engine plays an authored subtract
+        // clip as a whole pose instead of adding it.
+        bool allDelta = !s.animIndices.empty();
+        for (int16_t ai : s.animIndices) if (!(anims[ai].flags & STUDIO_DELTA)) allDelta = false;
+        if (allDelta && !qs.flagsExplicit) s.flags |= STUDIO_DELTA | STUDIO_POST;
         const WAnim& first = anims[s.animIndices[0]];
         // blends / pose keys
         for (int p = 0; p < 2; p++) {
@@ -352,7 +358,9 @@ void BuildContext::BuildSequences() {
         for (auto& e : qs.events) {
             CEvent ce;
             int k = first.numFrames - 1;
-            if (e.frame <= k)
+            if (e.explicitCycle)
+                ce.cycle = e.cycle;
+            else if (e.frame <= k)
                 // studiomdl divides by numframes - 1: a one-frame clip's events get 0/0
                 // (x86's negative quiet NaN), as retail stores them
                 ce.cycle = k > 0 ? e.frame / static_cast<float>(k) : -std::numeric_limits<float>::quiet_NaN();
